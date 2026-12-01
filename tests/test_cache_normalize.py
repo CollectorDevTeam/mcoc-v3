@@ -372,3 +372,38 @@ def test_get_all_champions_merges_scout_relics_from_catalog(tmp_path):
     assert champs
     assert champs[0]["relics"]["battlecast"]["name"] == "Hulk"
     assert champs[0]["relics"]["statcast"]["name"] == "Thing"
+
+
+def test_get_all_champions_merges_relics_from_raw_scout_catalog_data(tmp_path):
+    manager = CacheManager.__new__(CacheManager)
+    manager.cache_dir = tmp_path
+    manager.metadata = {"versions": {}, "last_sync": None}
+    manager.metadata_file = tmp_path / "metadata.json"
+
+    (tmp_path / "champions.json").write_text(json.dumps({
+        "champions": {
+            "medusa": {
+                "id": "medusa",
+                "slug": "medusa",
+                "name": "Medusa",
+            }
+        }
+    }), encoding="utf-8")
+    (tmp_path / "scout_catalog.json").write_text(json.dumps({
+        "data": [
+            {
+                "id": 42,
+                "name": "Medusa",
+                "relics": {
+                    "battlecast": {"name": "Ikaris", "image": "battlecast-ikaris.png"},
+                    "statcast": {"name": "Mongoose", "image": "statcast-mongoose.png"},
+                },
+            }
+        ]
+    }), encoding="utf-8")
+
+    champ = manager.get_champion("Medusa")
+
+    assert champ is not None
+    assert champ["relics"]["battlecast"]["name"] == "Ikaris"
+    assert champ["relics"]["statcast"]["name"] == "Mongoose"

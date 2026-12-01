@@ -299,6 +299,11 @@ class _ChampionGroup(app_commands.Group):
             return None
         relics = champion.get("relics")
         if not isinstance(relics, dict):
+            relics = {}
+            catalog_relics = champion.get("relics")
+            if isinstance(catalog_relics, dict):
+                relics = catalog_relics
+        if not isinstance(relics, dict):
             return None
 
         battlecast = relics.get("battlecast") if isinstance(relics.get("battlecast"), dict) else {}
