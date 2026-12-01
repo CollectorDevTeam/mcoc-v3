@@ -1116,6 +1116,19 @@ class CacheManager:
             name = str(row.get("name") or "").strip()
             if champ_id in (None, "") or not name:
                 continue
+            relics_raw = row.get("relics") if isinstance(row.get("relics"), dict) else {}
+            relics: Dict[str, Any] = {}
+            for relic_type in ("battlecast", "statcast"):
+                relic_row = relics_raw.get(relic_type)
+                if not isinstance(relic_row, dict):
+                    continue
+                relic_name = str(relic_row.get("name") or "").strip()
+                if not relic_name:
+                    continue
+                relics[relic_type] = {
+                    "name": relic_name,
+                    "image": relic_row.get("image"),
+                }
             champions.append(
                 {
                     "scout_id": str(champ_id),
@@ -1127,6 +1140,7 @@ class CacheManager:
                     "class_name": row.get("class") or row.get("class_name"),
                     "rarities": self._coerce_rarity_list(row.get("rarities") or []),
                     "seven_star_available": bool(row.get("seven_star_available", False)),
+                    "relics": relics,
                 }
             )
 
@@ -1804,6 +1818,9 @@ class CacheManager:
                 merged["release_date"] = catalog_row.get("release_date")
             if not merged.get("release_year") and catalog_row.get("release_year"):
                 merged["release_year"] = catalog_row.get("release_year")
+            relics = catalog_row.get("relics")
+            if isinstance(relics, dict) and relics:
+                merged["relics"] = relics
 
         guide_row = self._find_scout_guide_match(merged)
         if guide_row:
@@ -1885,6 +1902,10 @@ class CacheManager:
 
         lookup = raw.lower()
         normalized_lookup = self._normalize_lookup_token(raw)
+        if not hasattr(self, "_champion_lookup_cache"):
+            self._champion_lookup_cache = {}
+        if not hasattr(self, "_champion_lookup_cache_ready"):
+            self._champion_lookup_cache_ready = False
         if not self._champion_lookup_cache_ready:
             self._prewarm_champion_lookup_cache()
         cached = self._champion_lookup_cache.get(lookup)
@@ -2023,10 +2044,51 @@ class CacheManager:
 
     def get_all_scout_catalog_champions(self) -> list:
         data = self._load_file("scout_catalog")
-        champs = data.get("champions", []) if isinstance(data, dict) else []
+        if not isinstance(data, dict):
+            return []
+
+        champs = data.get("champions")
         if isinstance(champs, list):
             return champs
-        return []
+
+        # Backward-compatible fallback for an existing cache file that still
+        # contains the original champion_catalog.json "data" shape.
+        raw_rows = data.get("data")
+        if not isinstance(raw_rows, list):
+            return []
+
+        normalized = []
+        for row in raw_rows:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get("name") or "").strip()
+            if not name:
+                continue
+            relics_raw = row.get("relics") if isinstance(row.get("relics"), dict) else {}
+            relics: Dict[str, Any] = {}
+            for relic_type in ("battlecast", "statcast"):
+                relic_row = relics_raw.get(relic_type)
+                if not isinstance(relic_row, dict):
+                    continue
+                relic_name = str(relic_row.get("name") or "").strip()
+                if relic_name:
+                    relics[relic_type] = {
+                        "name": relic_name,
+                        "image": relic_row.get("image"),
+                    }
+            normalized.append({
+                "scout_id": str(row.get("id") or ""),
+                "name": name,
+                "slug": self._normalize_lookup_token(name),
+                "tags": [str(tag).strip() for tag in (row.get("tags") or []) if str(tag).strip()],
+                "release_date": row.get("release_date"),
+                "release_year": self._coerce_release_year(row.get("release_date")),
+                "class_name": row.get("class") or row.get("class_name"),
+                "rarities": self._coerce_rarity_list(row.get("rarities") or []),
+                "seven_star_available": bool(row.get("seven_star_available", False)),
+                "relics": relics,
+            })
+        return normalized
 
     def get_all_scout_guides(self) -> list:
         data = self._load_file("scout_guides")

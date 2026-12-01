@@ -2261,6 +2261,40 @@ async def build_roster_pages(core: Any, ctx_or_author: Any, parsed_filters: Opti
             champion_lookup_cache[key] = result
             return result
 
+        def add_scout_signature_recommendation(base_line: str, champ_meta: Any, mode: str) -> str:
+            if mode not in {"scout_attack", "scout_defense"}:
+                return base_line
+
+            guide = {}
+            if isinstance(champ_meta, dict):
+                nested = champ_meta.get("scout_guide")
+                if isinstance(nested, dict):
+                    guide = nested
+
+            key = "attack_signature_reference" if mode == "scout_attack" else "defense_signature_reference"
+            reference = guide.get(key) if isinstance(guide, dict) else None
+            if not reference and isinstance(champ_meta, dict):
+                reference = champ_meta.get(key)
+            if not reference:
+                return base_line
+
+            raw_reference = str(reference).strip()
+            lowered = raw_reference.lower()
+            if "unduped" in lowered or "unduped" in lowered.replace("-", ""):
+                recommended_sig = 0
+            else:
+                match = re.search(r"(?:s(?:ig(?:nature)?(?:\s*level)?\s*)?|signature\s*)?(\d{1,3})", raw_reference, re.IGNORECASE)
+                if not match:
+                    return base_line
+                recommended_sig = max(0, min(200, int(match.group(1))))
+
+            prestige_match = re.search(r"\s*\|\s*([\d,]+)\s*$", base_line)
+            if prestige_match:
+                prestige_text = prestige_match.group(1)
+                prefix = base_line[:prestige_match.start()].rstrip()
+                return f"{prefix} | rec s{recommended_sig} | {prestige_text}"
+            return f"{base_line} | rec s{recommended_sig}"
+
         # load profile (may be dict or module-level UserData shape)
         profile_raw = {}
         try:
@@ -2577,6 +2611,7 @@ async def build_roster_pages(core: Any, ctx_or_author: Any, parsed_filters: Opti
                 for entry in tier_rows:
                     try:
                         champ_obj = None
+                        raw_champ = None
                         if cache:
                             try:
                                 raw_champ = get_champion_meta(entry.get("champion"))
@@ -2592,8 +2627,14 @@ async def build_roster_pages(core: Any, ctx_or_author: Any, parsed_filters: Opti
                             except Exception:
                                 pass
                         line = format_champion_line(champ_obj, entry, include_prestige=entry.get("prestige"))
+                        line = add_scout_signature_recommendation(line, raw_champ, list_mode)
                     except TypeError:
                         line = format_champion_line(champ_obj, entry)
+                        if cache:
+                            try:
+                                line = add_scout_signature_recommendation(line, get_champion_meta(entry.get("champion")), list_mode)
+                            except Exception:
+                                pass
                     field_lines.append(line)
                 grouped_rows.append((f"{tier} TIER", field_lines))
 
@@ -2603,6 +2644,7 @@ async def build_roster_pages(core: Any, ctx_or_author: Any, parsed_filters: Opti
                 for entry in other_rows:
                     try:
                         champ_obj = None
+                        raw_champ = None
                         if cache:
                             try:
                                 raw_champ = get_champion_meta(entry.get("champion"))
@@ -2618,8 +2660,14 @@ async def build_roster_pages(core: Any, ctx_or_author: Any, parsed_filters: Opti
                             except Exception:
                                 pass
                         line = format_champion_line(champ_obj, entry, include_prestige=entry.get("prestige"))
+                        line = add_scout_signature_recommendation(line, raw_champ, list_mode)
                     except TypeError:
                         line = format_champion_line(champ_obj, entry)
+                        if cache:
+                            try:
+                                line = add_scout_signature_recommendation(line, get_champion_meta(entry.get("champion")), list_mode)
+                            except Exception:
+                                pass
                     field_lines.append(line)
                 grouped_rows.append(("OTHER TIER", field_lines))
 
