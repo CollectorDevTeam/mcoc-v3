@@ -187,6 +187,10 @@ def test_slash_champ_scout_formats_attack_and_defense_sections(monkeypatch):
             "name": "Kushala",
             "attack_tier": "S+",
             "defense_tier": "C",
+            "relics": {
+                "battlecast": {"name": "Hulk"},
+                "statcast": {"name": "Thing"},
+            },
             "scout_guide": {
                 "attack_tier": "S+",
                 "defense_tier": "C",
@@ -254,6 +258,9 @@ def test_slash_champ_scout_formats_attack_and_defense_sections(monkeypatch):
     assert "Rank: **Rank 2**" in fields["Defense"]
     assert "Awakening: **Not required**" in fields["Defense"]
     assert "Sig target: **Unduped**" in fields["Defense"]
+    assert "Recommended Relics" in fields
+    assert "Battlecast: **Hulk**" in fields["Recommended Relics"]
+    assert "Statcast: **Thing**" in fields["Recommended Relics"]
 
 
 def test_slash_champ_scout_can_emit_timing_diagnostic(monkeypatch):
@@ -1129,8 +1136,30 @@ def test_slash_roster_list_clear_mode_removes_all_filters(monkeypatch):
 
 def test_slash_roster_list_scout_attack_mode_groups_by_scout_tier(monkeypatch):
     champion_rows = [
-        {"id": "kushala", "slug": "kushala", "name": "Kushala", "class": "mystic", "attack_tier": "S+", "defense_tier": "C"},
-        {"id": "abomination", "slug": "abomination", "name": "Abomination", "class": "science", "attack_tier": "D", "defense_tier": "C"},
+        {
+            "id": "kushala",
+            "slug": "kushala",
+            "name": "Kushala",
+            "class": "mystic",
+            "attack_tier": "S+",
+            "defense_tier": "C",
+            "scout_guide": {
+                "attack_signature_reference": "Sig 200",
+                "defense_signature_reference": "Unduped",
+            },
+        },
+        {
+            "id": "abomination",
+            "slug": "abomination",
+            "name": "Abomination",
+            "class": "science",
+            "attack_tier": "D",
+            "defense_tier": "C",
+            "scout_guide": {
+                "attack_signature_reference": "Unduped",
+                "defense_signature_reference": "Sig 20",
+            },
+        },
     ]
 
     class _CacheWithScout(_CacheStub):
@@ -1177,11 +1206,17 @@ def test_slash_roster_list_scout_attack_mode_groups_by_scout_tier(monkeypatch):
     assert pages[0]["footer_text"] == "Page 1 of 1 | CollectorDevTeam | https://mcocscout.com"
     assert "S+ TIER" in field_names
     assert "D TIER" in field_names
+    attack_values = "\n".join(field["value"] for field in pages[0]["fields"])
+    assert "Kushala r2 s0 | rec s200" in attack_values
+    assert "Abomination r2 s0 | rec s0" in attack_values
 
     defense_pages = asyncio.run(slash_roster_module.build_roster_pages(_CoreWithUsers(), types.SimpleNamespace(id=42), {"list_mode": "scout_defense"}))
     assert defense_pages[0]["title"] == "ROSTER SCOUT DEFENSE"
     assert defense_pages[0]["url"] == "https://mcocscout.com"
     assert defense_pages[0]["footer_text"] == "Page 1 of 1 | CollectorDevTeam | https://mcocscout.com"
+    defense_values = "\n".join(field["value"] for field in defense_pages[0]["fields"])
+    assert "Kushala r2 s0 | rec s0" in defense_values
+    assert "Abomination r2 s0 | rec s20" in defense_values
 
 
 def test_slash_roster_mcocapp_import_preserves_existing_ascended_level(monkeypatch):

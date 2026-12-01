@@ -293,6 +293,28 @@ class _ChampionGroup(app_commands.Group):
         ]
         return "\n".join(lines)
 
+    @staticmethod
+    def _build_relics_summary(champion: Any) -> Optional[str]:
+        if not isinstance(champion, dict):
+            return None
+        relics = champion.get("relics")
+        if not isinstance(relics, dict):
+            return None
+
+        battlecast = relics.get("battlecast") if isinstance(relics.get("battlecast"), dict) else {}
+        statcast = relics.get("statcast") if isinstance(relics.get("statcast"), dict) else {}
+        battlecast_name = str(battlecast.get("name") or "").strip()
+        statcast_name = str(statcast.get("name") or "").strip()
+        if not battlecast_name and not statcast_name:
+            return None
+
+        lines: List[str] = []
+        if battlecast_name:
+            lines.append(f"Battlecast: **{battlecast_name}**")
+        if statcast_name:
+            lines.append(f"Statcast: **{statcast_name}**")
+        return "\n".join(lines)
+
     async def tag_autocomplete(self, interaction, current: str):
         idx = self._index()
         cur = (current or "").lower()
@@ -411,6 +433,15 @@ class _ChampionGroup(app_commands.Group):
             ),
             inline=False,
         )
+        relics_summary = self._build_relics_summary(champ)
+        if relics_summary:
+            CDTEmbed.add_field(
+                interaction,
+                embed,
+                name="Recommended Relics",
+                value=relics_summary,
+                inline=False,
+            )
         try:
             CDTEmbed.set_footer(interaction, embed, text="Source: mcocscout.com")
         except Exception:

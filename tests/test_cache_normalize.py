@@ -298,3 +298,77 @@ def test_tierlist_document_validates_sample_payload():
     assert isinstance(model.champions[0].inflicts, list)
     assert model.immunity_types
     assert model.debuff_types
+
+
+def test_normalize_scout_catalog_payload_preserves_relics():
+    manager = CacheManager.__new__(CacheManager)
+    payload = {
+        "data": [
+            {
+                "id": 1,
+                "name": "Abomination",
+                "class": "Science",
+                "release_date": "2014-12-10",
+                "tags": ["#Defensive: Tank"],
+                "rarities": [2, 3, 4, 5, 6],
+                "seven_star_available": False,
+                "relics": {
+                    "battlecast": {"name": "Hulk", "image": "champion_images/relics/battlecast/relic-hulk.png"},
+                    "statcast": {"name": "Thing", "image": "champion_images/relics/statcast/thing_statcast.png"},
+                },
+            }
+        ]
+    }
+
+    normalized = manager.normalize_scout_catalog_payload(payload)
+
+    assert normalized is not None
+    row = normalized["champions"][0]
+    assert row["relics"]["battlecast"]["name"] == "Hulk"
+    assert row["relics"]["statcast"]["name"] == "Thing"
+
+
+def test_get_all_champions_merges_scout_relics_from_catalog(tmp_path):
+    manager = CacheManager.__new__(CacheManager)
+    manager.cache_dir = tmp_path
+    manager.metadata = {"versions": {}, "last_sync": None}
+    manager.metadata_file = tmp_path / "metadata.json"
+
+    base = {
+        "champions": {
+            "abomination": {
+                "id": "abomination",
+                "slug": "abomination",
+                "name": "Abomination",
+                "class": "science",
+            }
+        }
+    }
+    scout_catalog = {
+        "version": "2026.12.01",
+        "champions": [
+            {
+                "scout_id": "1",
+                "name": "Abomination",
+                "slug": "abomination",
+                "tags": [],
+                "release_date": "2014-12-10",
+                "release_year": 2014,
+                "class_name": "Science",
+                "rarities": [2, 3, 4, 5, 6],
+                "seven_star_available": False,
+                "relics": {
+                    "battlecast": {"name": "Hulk", "image": "champion_images/relics/battlecast/relic-hulk.png"},
+                    "statcast": {"name": "Thing", "image": "champion_images/relics/statcast/thing_statcast.png"},
+                },
+            }
+        ],
+    }
+
+    (tmp_path / "champions.json").write_text(json.dumps(base), encoding="utf-8")
+    (tmp_path / "scout_catalog.json").write_text(json.dumps(scout_catalog), encoding="utf-8")
+
+    champs = manager.get_all_champions()
+    assert champs
+    assert champs[0]["relics"]["battlecast"]["name"] == "Hulk"
+    assert champs[0]["relics"]["statcast"]["name"] == "Thing"

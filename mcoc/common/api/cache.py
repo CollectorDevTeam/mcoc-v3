@@ -1116,6 +1116,19 @@ class CacheManager:
             name = str(row.get("name") or "").strip()
             if champ_id in (None, "") or not name:
                 continue
+            relics_raw = row.get("relics") if isinstance(row.get("relics"), dict) else {}
+            relics: Dict[str, Any] = {}
+            for relic_type in ("battlecast", "statcast"):
+                relic_row = relics_raw.get(relic_type)
+                if not isinstance(relic_row, dict):
+                    continue
+                relic_name = str(relic_row.get("name") or "").strip()
+                if not relic_name:
+                    continue
+                relics[relic_type] = {
+                    "name": relic_name,
+                    "image": relic_row.get("image"),
+                }
             champions.append(
                 {
                     "scout_id": str(champ_id),
@@ -1127,6 +1140,7 @@ class CacheManager:
                     "class_name": row.get("class") or row.get("class_name"),
                     "rarities": self._coerce_rarity_list(row.get("rarities") or []),
                     "seven_star_available": bool(row.get("seven_star_available", False)),
+                    "relics": relics,
                 }
             )
 
@@ -1804,6 +1818,9 @@ class CacheManager:
                 merged["release_date"] = catalog_row.get("release_date")
             if not merged.get("release_year") and catalog_row.get("release_year"):
                 merged["release_year"] = catalog_row.get("release_year")
+            relics = catalog_row.get("relics")
+            if isinstance(relics, dict) and relics:
+                merged["relics"] = relics
 
         guide_row = self._find_scout_guide_match(merged)
         if guide_row:
