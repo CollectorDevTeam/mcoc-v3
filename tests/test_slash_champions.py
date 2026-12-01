@@ -421,9 +421,12 @@ def test_slash_roster_add_parses_bulk_text_without_modal(monkeypatch):
     asyncio.run(_invoke(group.add, group, interaction, champions="6sr3okoye badtoken"))
 
     assert users.added
+    assert interaction.response.deferred
     assert interaction.response.calls
-    assert "ADD complete" in str(interaction.response.calls[0].get("content") or "")
-    assert "Could not resolve" in str(interaction.response.calls[0].get("content") or "")
+    result_calls = [call for call in interaction.response.calls if call.get("content")]
+    assert result_calls
+    assert "ADD complete" in str(result_calls[0].get("content") or "")
+    assert "Could not resolve" in str(result_calls[0].get("content") or "")
     assert all("modal" not in call for call in interaction.response.calls)
 
 
@@ -477,7 +480,10 @@ def test_slash_roster_remove_with_text_uses_bulk_parser(monkeypatch):
     asyncio.run(_invoke(group.remove, group, interaction, champions="6sr3okoye badtoken"))
 
     assert users.removed
-    assert "REMOVE complete" in str(interaction.response.calls[0].get("content") or "")
+    assert interaction.response.deferred
+    result_calls = [call for call in interaction.response.calls if call.get("content")]
+    assert result_calls
+    assert "REMOVE complete" in str(result_calls[0].get("content") or "")
 
 
 def test_slash_roster_remove_without_args_launches_workflow(monkeypatch):

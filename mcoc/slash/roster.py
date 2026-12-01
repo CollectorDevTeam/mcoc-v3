@@ -1101,7 +1101,10 @@ class _RosterGroup(app_commands.Group):
                 kwargs["embed"] = embed
             if view is not None:
                 kwargs["view"] = view
-            await interaction.followup.send(**kwargs)
+            try:
+                await interaction.followup.send(**kwargs)
+            except Exception as exc:
+                log.warning("Unable to send acknowledged roster interaction followup: %s", exc)
             return
 
         kwargs = {"ephemeral": ephemeral}
@@ -1111,7 +1114,15 @@ class _RosterGroup(app_commands.Group):
             kwargs["embed"] = embed
         if view is not None:
             kwargs["view"] = view
-        await interaction.response.send_message(**kwargs)
+        try:
+            await interaction.response.send_message(**kwargs)
+        except Exception as exc:
+            log.warning("Unable to send roster interaction response: %s", exc)
+            if hasattr(interaction, "followup"):
+                try:
+                    await interaction.followup.send(**kwargs)
+                except Exception as followup_exc:
+                    log.warning("Unable to send roster interaction followup fallback: %s", followup_exc)
 
     def _format_remove_entry_label(self, entry: dict) -> str:
         slug = str(entry.get("champion") or "").strip().lower()
@@ -1891,8 +1902,7 @@ class _RosterGroup(app_commands.Group):
     @app_commands.autocomplete(champions=champion_autocomplete)
     async def add(self, interaction, champions: Optional[str] = None):
         text = str(champions or "").strip()
-        should_defer = bool(text and (len(text) > 120 or len(self._split_champion_candidates(text)) >= 8))
-        if should_defer:
+        if text:
             try:
                 await interaction.response.defer(ephemeral=True)
             except Exception:
@@ -1918,8 +1928,7 @@ class _RosterGroup(app_commands.Group):
     @app_commands.autocomplete(champions=champion_autocomplete)
     async def remove(self, interaction, champions: Optional[str] = None):
         text = str(champions or "").strip()
-        should_defer = bool(text and (len(text) > 120 or len(self._split_champion_candidates(text)) >= 8))
-        if should_defer:
+        if text:
             try:
                 await interaction.response.defer(ephemeral=True)
             except Exception:
