@@ -1087,13 +1087,14 @@ class _RosterGroup(app_commands.Group):
         """Send a message to an interaction, using followup when already acknowledged."""
         response = getattr(interaction, "response", None)
         is_done = False
+        explicitly_acknowledged = bool(getattr(interaction, "_mcoc_acknowledged", False))
         if response and hasattr(response, "is_done"):
             try:
                 is_done = bool(response.is_done())
             except Exception:
                 is_done = False
 
-        if is_done and hasattr(interaction, "followup"):
+        if (is_done or explicitly_acknowledged) and hasattr(interaction, "followup"):
             kwargs = {"ephemeral": ephemeral}
             if content is not None:
                 kwargs["content"] = content
@@ -1118,7 +1119,7 @@ class _RosterGroup(app_commands.Group):
             await interaction.response.send_message(**kwargs)
         except Exception as exc:
             log.warning("Unable to send roster interaction response: %s", exc)
-            if hasattr(interaction, "followup"):
+            if hasattr(interaction, "followup") and not explicitly_acknowledged:
                 try:
                     await interaction.followup.send(**kwargs)
                 except Exception as followup_exc:
@@ -1905,6 +1906,7 @@ class _RosterGroup(app_commands.Group):
         if text:
             try:
                 await interaction.response.defer(ephemeral=True)
+                setattr(interaction, "_mcoc_acknowledged", True)
             except Exception:
                 pass
 
@@ -1931,6 +1933,7 @@ class _RosterGroup(app_commands.Group):
         if text:
             try:
                 await interaction.response.defer(ephemeral=True)
+                setattr(interaction, "_mcoc_acknowledged", True)
             except Exception:
                 pass
 

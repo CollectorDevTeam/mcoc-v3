@@ -402,6 +402,24 @@ def test_build_roster_pages_reuses_cached_pages_for_same_roster_state(monkeypatc
     assert first_pages[0] is second_pages[0]
 
 
+def test_slash_roster_acknowledged_message_uses_followup_only():
+    champion_rows = [{"id": "okoye", "slug": "okoye", "name": "Okoye", "class": "skill"}]
+    group = _RosterGroup(core=_CoreStub(champion_rows))
+    interaction = _InteractionStub(user_id=42)
+    setattr(interaction, "_mcoc_acknowledged", True)
+
+    original_send_message = interaction.response.send_message
+
+    async def _unexpected_send_message(*args, **kwargs):
+        raise AssertionError("Acknowledged interaction must not call send_message")
+
+    interaction.response.send_message = _unexpected_send_message
+    asyncio.run(group._send_interaction_message(interaction, "ADD complete", ephemeral=True))
+
+    assert any(call.get("content") == "ADD complete" for call in interaction.response.calls)
+    interaction.response.send_message = original_send_message
+
+
 def test_slash_roster_add_parses_bulk_text_without_modal(monkeypatch):
     champion_rows = [{"id": "okoye", "slug": "okoye", "name": "Okoye", "class": "skill"}]
     group = _RosterGroup(core=_CoreStub(champion_rows))
